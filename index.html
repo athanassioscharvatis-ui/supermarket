@@ -50,7 +50,7 @@
           <button class="operation" data-operation="subtract">− Αφαίρεση</button>
         </div>
         <label for="totalAnswer">Γράψε το συνολικό κόστος σε ευρώ:</label>
-        <div class="answer-row"><input id="totalAnswer" type="number" min="0" step="1" inputmode="numeric" placeholder="π.χ. 12"><span>€</span></div>
+        <div id="totalEquation" class="equation hidden" aria-label="Πράξη για το συνολικό κόστος"></div>
         <button id="checkTotal" class="primary">Έλεγχος απάντησης</button>
         <p id="totalFeedback" class="feedback" aria-live="polite"></p>
       </div>
@@ -88,7 +88,7 @@
           <button class="change-operation operation" data-operation="subtract">− Αφαίρεση</button>
         </div>
         <label for="changeAnswer">Γράψε τα ρέστα σε ευρώ:</label>
-        <div class="answer-row"><input id="changeAnswer" type="number" min="0" step="1" inputmode="numeric" placeholder="π.χ. 3"><span>€</span></div>
+        <div id="changeEquation" class="equation hidden" aria-label="Πράξη για τα ρέστα"></div>
         <button id="checkChange" class="primary">Έλεγχος απάντησης</button>
         <p id="changeFeedback" class="feedback" aria-live="polite"></p>
       </div>
@@ -115,3 +115,4 @@
   <footer>Εκπαιδευτική προσομοίωση • Δεν χρησιμοποιούνται πραγματικά χρήματα</footer>
 </body>
 </html>
+

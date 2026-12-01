@@ -12,6 +12,9 @@ const products = [
 ];
 const denominations = [1,2,5,10,20,50];
 let basket = {};
+let basketHistory = [];
+let paymentHistory = [];
+let changeHistory = [];
 let selectedOperation = null;
 let changeOperation = null;
 let paymentCounts = {};
@@ -19,12 +22,16 @@ let changeCounts = {};
 let total = 0;
 let paid = 0;
 let change = 0;
+let productLevel = 4;
+const enabledProducts = new Set(products.map(product=>product.name));
+const hintState={total:0,change:0};
 
 const $ = id => document.getElementById(id);
 const euro = n => `${n} €`;
 function basketTotal(){return products.reduce((sum,p)=>sum+(basket[p.name]||0)*p.price,0)}
 function renderProducts(){
-  $("products").innerHTML = products.map(p=>`
+  const visibleProducts=products.filter(product=>enabledProducts.has(product.name)).slice(0,productLevel);
+  $("products").innerHTML = visibleProducts.map(p=>`
     <article class="product">
       <div class="product-emoji">${p.emoji}</div>
       <div class="product-info"><div class="product-name">${p.name}</div><div class="price">${euro(p.price)}</div></div>
@@ -32,13 +39,40 @@ function renderProducts(){
     </article>`).join("");
   document.querySelectorAll("[data-add]").forEach(btn=>btn.addEventListener("click",()=>addProduct(btn.dataset.add)));
 }
-function addProduct(name){basket[name]=(basket[name]||0)+1;renderBasket()}
+function addProduct(name){basket[name]=(basket[name]||0)+1;basketHistory.push({name,delta:1});renderBasket()}
+function undoProduct(){
+  const action=basketHistory.pop();
+  if(!action)return;
+  basket[action.name]=(basket[action.name]||0)-action.delta;
+  if(basket[action.name]<=0)delete basket[action.name];
+  renderBasket();
+}
 function renderBasket(){
   const chosen=products.filter(p=>basket[p.name]);
   $("itemCount").textContent=`${Object.values(basket).reduce((a,b)=>a+b,0)} τεμάχια`;
   $("basketItems").innerHTML=chosen.length?chosen.map(p=>`
-    <div class="basket-line"><span>${p.name} · ${basket[p.name]} ${basket[p.name]===1?"τεμάχιο":"τεμάχια"}</span><strong>${euro(p.price*basket[p.name])}</strong></div>`).join(""):'<p class="muted">Δεν έχεις προσθέσει προϊόντα.</p>';
+    <div class="basket-line">
+      <div><span>${p.name} · ${basket[p.name]} ${basket[p.name]===1?"τεμάχιο":"τεμάχια"}</span><strong>${euro(p.price*basket[p.name])}</strong></div>
+      <div class="basket-controls">
+        <button type="button" data-quantity="${p.name}" data-change="-1" aria-label="Μείωση ποσότητας ${p.name}">−</button>
+        <span aria-label="Ποσότητα">${basket[p.name]}</span>
+        <button type="button" data-quantity="${p.name}" data-change="1" aria-label="Αύξηση ποσότητας ${p.name}">＋</button>
+        <button type="button" class="basket-remove" data-remove="${p.name}" aria-label="Αφαίρεση ${p.name}">Αφαίρεση</button>
+      </div>
+    </div>`).join(""):'<p class="muted">Δεν έχεις προσθέσει προϊόντα.</p>';
+  $("basketItems").querySelectorAll("[data-quantity]").forEach(btn=>btn.addEventListener("click",()=>{
+    const name=btn.dataset.quantity;
+    const delta=Number(btn.dataset.change);
+    basket[name]+=delta;
+    if(basket[name]<=0) delete basket[name];
+    basketHistory.push({name,delta});
+    renderBasket();
+  }));
+  $("basketItems").querySelectorAll("[data-remove]").forEach(btn=>btn.addEventListener("click",()=>{delete basket[btn.dataset.remove];basketHistory=basketHistory.filter(action=>action.name!==btn.dataset.remove);renderBasket()}));
+  $("productLevel").disabled=chosen.length>0;
+  syncCaregiverControls();
   $("toCalculation").disabled=!chosen.length;
+  $("undoProduct").disabled=basketHistory.length===0;
 }
 function renderCalculationBasket(){
   $("calculationBasket").innerHTML=products.filter(p=>basket[p.name]).map(p=>`
@@ -48,53 +82,151 @@ function showStage(name){
   ["shopStage","calculationStage","paymentStage","changeStage","successStage"].forEach(id=>$(id).classList.add("hidden"));
   $(name).classList.remove("hidden");
   const number={shopStage:1,calculationStage:2,paymentStage:3,changeStage:4,successStage:4}[name];
-  document.querySelectorAll(".step").forEach(s=>s.classList.toggle("active",Number(s.dataset.step)<=number));
-  window.scrollTo({top:0,behavior:"smooth"});
+  const instructions={shopStage:"Βήμα 1 από 4. Διάλεξε προϊόντα και πρόσθεσέ τα στο καλάθι.",calculationStage:"Βήμα 2 από 4. Πρόσθεσε τις τιμές για να βρεις το κόστος.",paymentStage:"Βήμα 3 από 4. Διάλεξε χρήματα ίσα με τον στόχο πληρωμής.",changeStage:"Βήμα 4 από 4. Βρες τα ρέστα και σχημάτισέ τα με χρήματα.",successStage:"Η αγορά ολοκληρώθηκε. Μπράβο για την προσπάθειά σου!"};
+  $("currentInstruction").textContent=instructions[name];
+  document.querySelectorAll(".step").forEach(s=>{
+    const active=Number(s.dataset.step)===number;
+    s.classList.toggle("active",Number(s.dataset.step)<=number);
+    if(active)s.setAttribute("aria-current","step");else s.removeAttribute("aria-current");
+  });
+  window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  const heading=$(name).querySelector("h2");
+  if(heading){heading.setAttribute("tabindex","-1");heading.focus({preventScroll:true})}
 }
-function chooseOperation(buttons,op){buttons.forEach(b=>b.classList.toggle("selected",b.dataset.operation===op))}
+function chooseOperation(buttons,op){buttons.forEach(b=>{const selected=b.dataset.operation===op;b.classList.toggle("selected",selected);b.setAttribute("aria-pressed",String(selected))})}
 function renderTotalEquation(){
-  const itemPrices=products.flatMap(p=>Array(basket[p.name]||0).fill(p.price));
   const equation=$("totalEquation");
-  equation.innerHTML=itemPrices.map((price,index)=>`${index?'<span class="equation-symbol" aria-hidden="true">+</span>':''}<span class="equation-box">${price} €</span>`).join("")+`<span class="equation-symbol" aria-hidden="true">=</span><input id="totalAnswer" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Αποτέλεσμα της πρόσθεσης" placeholder="?">`;
+  let inputIndex=0;
+  equation.innerHTML=products.flatMap(product=>Array(basket[product.name]||0).fill(product)).map((product,index)=>{
+    const term=`<input class="equation-input total-term-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Τιμή για ${product.name}, τεμάχιο ${index+1}" placeholder="?">`;
+    inputIndex++;
+    return `${index?'<span class="equation-symbol" aria-hidden="true">+</span>':''}${term}`;
+  }).join("")+`<span class="equation-symbol" aria-hidden="true">=</span><input id="totalAnswer" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Συνολικό κόστος σε ευρώ" placeholder="?">`;
   equation.classList.remove("hidden");
+  equation.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>$("continueToPayment").classList.add("hidden")));
 }
 function renderChangeEquation(){
   const equation=$("changeEquation");
   equation.innerHTML=`<span class="equation-box">${paid} €</span><span class="equation-symbol" aria-hidden="true">−</span><span class="equation-box">${total} €</span><span class="equation-symbol" aria-hidden="true">=</span><input id="changeAnswer" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Αποτέλεσμα της αφαίρεσης" placeholder="?">`;
   equation.classList.remove("hidden");
+  $("changeAnswer").addEventListener("input",()=>{$("makeChangePanel").classList.add("hidden");$("continueToSuccess").classList.add("hidden")});
 }
 document.querySelectorAll(".operation[data-operation]").forEach(btn=>{
   if(btn.classList.contains("change-operation")) return;
   btn.addEventListener("click",()=>{
     selectedOperation=btn.dataset.operation;
     chooseOperation([...document.querySelectorAll("#calculationStage .operation")],selectedOperation);
+    $("continueToPayment").classList.add("hidden");
+    if(selectedOperation==="add")resetHint("total");else showHintButton("total");
     if(selectedOperation==="add") renderTotalEquation();
-    else {$("totalEquation").innerHTML="";$("totalEquation").classList.add("hidden")}
-    feedback("totalFeedback",selectedOperation==="add"?"Σωστά! Για να βρεις το συνολικό κόστος, προσθέτεις τις τιμές.":"Όχι αυτή τη φορά. Για να βρεις το συνολικό κόστος, πρόσθεσε τις τιμές.",selectedOperation==="add");
+    else {
+      $("totalEquation").innerHTML="";
+      $("totalEquation").classList.add("hidden");
+    }
+    feedback("totalFeedback",selectedOperation==="add"?"Σωστά. Τώρα πρόσθεσε τις τιμές και γράψε το συνολικό κόστος.":"Δοκίμασε ξανά. Για να βρεις το συνολικό κόστος, πρόσθεσε τις τιμές.",selectedOperation==="add");
   });
 });
 document.querySelectorAll(".change-operation").forEach(btn=>btn.addEventListener("click",()=>{
   changeOperation=btn.dataset.operation;
   chooseOperation([...document.querySelectorAll(".change-operation")],changeOperation);
+  if(changeOperation==="subtract")resetHint("change");else showHintButton("change");
+  $("makeChangePanel").classList.add("hidden");
+  $("continueToSuccess").classList.add("hidden");
   if(changeOperation==="subtract") renderChangeEquation();
   else {$("changeEquation").innerHTML="";$("changeEquation").classList.add("hidden")}
-  feedback("changeFeedback",changeOperation==="subtract"?"Σωστά! Για να βρεις τα ρέστα, αφαιρείς το κόστος από το ποσό που πλήρωσες.":"Όχι αυτή τη φορά. Για να βρεις τα ρέστα, αφαίρεσε το κόστος από το ποσό που πλήρωσες.",changeOperation==="subtract");
+  feedback("changeFeedback",changeOperation==="subtract"?"Σωστά. Αφαίρεσε το κόστος από τα χρήματα που πλήρωσες.":"Δοκίμασε ξανά. Για να βρεις τα ρέστα, αφαίρεσε το κόστος από τα χρήματα που πλήρωσες.",changeOperation==="subtract");
 }));
+$("productLevel").addEventListener("change",()=>{productLevel=Number($("productLevel").value);renderProducts()});
+function renderCaregiverProducts(){
+  $("caregiverProducts").innerHTML=products.map((product,index)=>`<label class="caregiver-product"><input type="checkbox" data-product-enabled="${index}" data-config ${enabledProducts.has(product.name)?"checked":""}><span>${product.emoji} ${product.name}</span><input type="number" min="1" step="1" value="${product.price}" aria-label="Τιμή για ${product.name} σε ευρώ" data-product-price="${index}" data-config></label>`).join("");
+  $("caregiverProducts").querySelectorAll("[data-product-enabled]").forEach(input=>input.addEventListener("change",()=>{
+    const product=products[Number(input.dataset.productEnabled)];
+    if(input.checked)enabledProducts.add(product.name);else enabledProducts.delete(product.name);
+    renderProducts();
+  }));
+  $("caregiverProducts").querySelectorAll("[data-product-price]").forEach(input=>input.addEventListener("change",()=>{
+    const price=Number(input.value);
+    if(!Number.isInteger(price)||price<1){input.value=products[Number(input.dataset.productPrice)].price;return}
+    products[Number(input.dataset.productPrice)].price=price;
+    renderProducts();
+  }));
+}
+function syncCaregiverControls(){
+  const locked=Object.keys(basket).length>0;
+  document.querySelectorAll("[data-config]").forEach(control=>control.disabled=locked);
+}
 $("toCalculation").addEventListener("click",()=>{
-  total=basketTotal();selectedOperation=null;$("totalEquation").innerHTML="";$("totalEquation").classList.add("hidden");$("totalFeedback").textContent="";
+  total=basketTotal();selectedOperation=null;$("totalEquation").innerHTML="";$("totalEquation").classList.add("hidden");$("totalFeedback").textContent="";$("continueToPayment").classList.add("hidden");resetHint("total");
   chooseOperation([...document.querySelectorAll("#calculationStage .operation")],null);
   renderCalculationBasket();showStage("calculationStage");
 });
 $("checkTotal").addEventListener("click",()=>{
   if(!selectedOperation){feedback("totalFeedback","Πρώτα διάλεξε ποια πράξη χρειάζεται.",false);return}
-  if(selectedOperation!=="add"){feedback("totalFeedback","Σκέψου ξανά: θέλουμε να βρούμε πόσο κοστίζουν όλα μαζί.",false);return}
-  const answer=Number($("totalAnswer").value);
-  if($("totalAnswer").value===""||!Number.isInteger(answer)){feedback("totalFeedback","Γράψε ένα ολόκληρο ποσό σε ευρώ.",false);return}
-  if(answer!==total){feedback("totalFeedback","Δεν είναι σωστό ακόμη. Πρόσθεσε τις τιμές από το καλάθι και ξαναδοκίμασε.",false);return}
+  if(selectedOperation!=="add"){showHintButton("total");feedback("totalFeedback","Σκέψου ξανά: θέλουμε να βρούμε πόσο κοστίζουν όλα μαζί.",false);return}
+  const termFields=[...document.querySelectorAll(".total-term-input")];
+  const enteredPrices=termFields.map(field=>Number(field.value));
+  const answerField=$("totalAnswer");
+  const answer=Number(answerField.value);
+  if(termFields.some(field=>field.value===""||!Number.isInteger(Number(field.value)))||answerField.value===""||!Number.isInteger(answer)){
+    feedback("totalFeedback","Συμπλήρωσε όλες τις τιμές και το συνολικό κόστος με ολόκληρα ποσά σε ευρώ.",false);
+    return;
+  }
+  const expectedPrices=products.flatMap(product=>Array(basket[product.name]||0).fill(product.price));
+  if(enteredPrices.some((price,index)=>price!==expectedPrices[index])){
+    showHintButton("total");
+    feedback("totalFeedback","Έλεγξε τις τιμές που έγραψες. Βρες κάθε τιμή δίπλα στο προϊόν στο καλάθι.",false);
+    return;
+  }
+  if(answer!==total){showHintButton("total");feedback("totalFeedback","Οι τιμές είναι σωστές, αλλά το συνολικό κόστος δεν είναι ακόμη σωστό. Πρόσθεσε τα ποσά και ξαναδοκίμασε.",false);return}
+  resetHint("total");
   feedback("totalFeedback","Σωστά! Υπολόγισες το συνολικό κόστος.",true);
-  setTimeout(()=>{paymentCounts={};renderMoney("paymentMoney",paymentCounts,"paidAmount");$("receiptTotal").textContent=euro(total);$("paymentFeedback").textContent="";showStage("paymentStage")},700);
+  $("continueToPayment").classList.remove("hidden");
 });
+$("continueToPayment").addEventListener("click",()=>{
+  paymentCounts={};paymentHistory=[];$("undoPaymentMoney").disabled=true;renderMoney("paymentMoney",paymentCounts,"paidAmount");$("receiptTotal").textContent=euro(total);$("paymentTarget").textContent=euro(total+Number($("paymentExtra").value));$("paymentFeedback").textContent="";showStage("paymentStage");
+});
+$("backToShop").addEventListener("click",()=>showStage("shopStage"));
+$("backToCalculation").addEventListener("click",()=>showStage("calculationStage"));
+$("backToPayment").addEventListener("click",()=>showStage("paymentStage"));
 function feedback(id,msg,good){$(id).textContent=msg;$(id).className="feedback "+(good?"good":"bad")}
+const hintContent={
+  total:["Κοίτα τις τιμές που φαίνονται δίπλα στα προϊόντα του καλαθιού.","Πρόσθεσε την τιμή κάθε τεμαχίου. Αν έχεις πάνω από ένα ίδιο προϊόν, μέτρησε την τιμή του τόσες φορές."],
+  change:["Κοίτα τα ποσά «Πλήρωσες» και «Κόστος αγοράς».","Ξεκίνα από τα χρήματα που πλήρωσες και αφαίρεσε το κόστος της αγοράς."]
+};
+function showHintButton(kind){$(kind+"HintButton").classList.remove("hidden")}
+function resetHint(kind){hintState[kind]=0;$(kind+"HintButton").classList.add("hidden");$(kind+"HintButton").disabled=false;$(kind+"Hint").classList.add("hidden");$(kind+"Hint").textContent=""}
+function showNextHint(kind){
+  const hints=hintContent[kind];
+  const index=Math.min(hintState[kind],hints.length-1);
+  $(kind+"Hint").textContent=hints[index];
+  $(kind+"Hint").classList.remove("hidden");
+  hintState[kind]++;
+  if(hintState[kind]>=hints.length)$(kind+"HintButton").disabled=true;
+}
+$("totalHintButton").addEventListener("click",()=>showNextHint("total"));
+$("changeHintButton").addEventListener("click",()=>showNextHint("change"));
+$("largeTextToggle").addEventListener("change",event=>document.body.classList.toggle("large-text",event.target.checked));
+$("highContrastToggle").addEventListener("change",event=>document.body.classList.toggle("high-contrast",event.target.checked));
+$("simpleViewToggle").addEventListener("change",event=>{
+  document.body.classList.toggle("simple-view",event.target.checked);
+});
+let speaking=false;
+const readButton=$("readInstructions");
+if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))readButton.disabled=true;
+readButton.addEventListener("click",()=>{
+  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;
+  if(speaking){window.speechSynthesis.cancel();speaking=false;readButton.textContent="🔊 Άκουσε τις οδηγίες";return}
+  const stage=document.querySelector(".stage:not(.hidden)");
+  const heading=stage&&stage.querySelector("h2");
+  const instruction=stage&&stage.querySelector(".section-heading p");
+  const text=[heading&&heading.textContent,instruction&&instruction.textContent,$("currentInstruction").textContent].filter(Boolean).join(". ");
+  if(!text)return;
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang="el-GR";
+  utterance.onend=utterance.onerror=()=>{speaking=false;readButton.textContent="🔊 Άκουσε τις οδηγίες"};
+  speaking=true;readButton.textContent="■ Σταμάτησε την εκφώνηση";
+  window.speechSynthesis.cancel();window.speechSynthesis.speak(utterance);
+});
 function sumCounts(counts){return denominations.reduce((s,d)=>s+d*(counts[d]||0),0)}
 function moneyImage(value){
   if(value<=2){
@@ -109,51 +241,100 @@ function moneyImage(value){
 }
 function renderMoney(containerId,counts,totalId){
   $(containerId).innerHTML=denominations.map(d=>`
-    <button class="money-btn" data-money="${d}" aria-label="Προσθήκη ${d} ευρώ">${moneyImage(d)}<span class="money-symbol">${d} €</span><small>Προσθήκη</small></button>`).join("");
+    <button class="money-btn" data-money="${d}" aria-pressed="${Boolean(counts[d])}" aria-label="Προσθήκη ${d} ευρώ">${moneyImage(d)}<span class="money-symbol">${d} €</span><small>${counts[d]?`Επιλέχθηκαν: ${counts[d]}`:"Προσθήκη"}</small></button>`).join("");
   $(containerId).querySelectorAll("[data-money]").forEach(btn=>btn.addEventListener("click",()=>{
-    const d=Number(btn.dataset.money);counts[d]=(counts[d]||0)+1;updateMoneyTotal(counts,totalId);
+    const d=Number(btn.dataset.money);counts[d]=(counts[d]||0)+1;
+    const history=containerId==="paymentMoney"?paymentHistory:changeHistory;
+    history.push(d);
+    updateMoneyTotal(counts,totalId);
+    btn.setAttribute("aria-pressed","true");
+    if(containerId==="paymentMoney"){$("undoPaymentMoney").disabled=false;$("paymentFeedback").textContent="";$("paymentFeedback").className="feedback";}
+    if(containerId==="changeMoney"){$("undoChangeMoney").disabled=false;$("continueToSuccess").classList.add("hidden");$("madeFeedback").textContent="";$("madeFeedback").className="feedback";}
     btn.querySelector("small").textContent=`Επιλέχθηκαν: ${counts[d]}`;
   }));
   updateMoneyTotal(counts,totalId);
 }
-function updateMoneyTotal(counts,totalId){$(totalId).textContent=euro(sumCounts(counts))}
-$("clearPayment").addEventListener("click",()=>{paymentCounts={};renderMoney("paymentMoney",paymentCounts,"paidAmount")});
+function updateMoneyTotal(counts,totalId){
+  $(totalId).textContent=euro(sumCounts(counts));
+  if(totalId==="paidAmount"){
+    const history=paymentHistory;
+    $("paymentCalculation").textContent=history.length
+      ? `${history.map(euro).join(" + ")} = ${euro(sumCounts(counts))}`
+      : "Η πρόσθεση των χρημάτων θα εμφανιστεί εδώ.";
+  }
+}
+function undoMoney(kind){
+  const history=kind==="payment"?paymentHistory:changeHistory;
+  const counts=kind==="payment"?paymentCounts:changeCounts;
+  const denomination=history.pop();
+  if(denomination===undefined)return;
+  counts[denomination]--;
+  if(counts[denomination]<=0)delete counts[denomination];
+  if(kind==="payment"){
+    $("undoPaymentMoney").disabled=history.length===0;
+    $("paymentFeedback").textContent="";$("paymentFeedback").className="feedback";
+    renderMoney("paymentMoney",paymentCounts,"paidAmount");
+  }else{
+    $("undoChangeMoney").disabled=history.length===0;
+    $("madeFeedback").textContent="";$("madeFeedback").className="feedback";
+    $("continueToSuccess").classList.add("hidden");
+    renderMoney("changeMoney",changeCounts,"madeAmount");
+  }
+}
+$("undoProduct").addEventListener("click",undoProduct);
+$("undoPaymentMoney").addEventListener("click",()=>undoMoney("payment"));
+$("undoChangeMoney").addEventListener("click",()=>undoMoney("change"));
+$("clearPayment").addEventListener("click",()=>{paymentCounts={};paymentHistory=[];$("undoPaymentMoney").disabled=true;renderMoney("paymentMoney",paymentCounts,"paidAmount")});
 $("checkPayment").addEventListener("click",()=>{
   paid=sumCounts(paymentCounts);
-  if(paid<total){feedback("paymentFeedback","Το ποσό δεν φτάνει για να πληρώσεις. Πρόσθεσε κι άλλα χρήματα.",false);return}
+  const target=total+Number($("paymentExtra").value);
+  if(paid<target){feedback("paymentFeedback",`Έχεις επιλέξει ${euro(paid)}. Πρόσθεσε χρήματα μέχρι να φτάσεις τον στόχο των ${euro(target)}.`,false);return}
+  if(paid>target){feedback("paymentFeedback",`Έχεις επιλέξει ${euro(paid)}. Είναι πάνω από τον στόχο των ${euro(target)}. Αφαίρεσε χρήματα και ξαναδοκίμασε.`,false);return}
   if(paid===0){feedback("paymentFeedback","Διάλεξε πρώτα τα χρήματα με τα οποία θα πληρώσεις.",false);return}
   change=paid-total;
   $("changePaid").textContent=euro(paid);$("changeCost").textContent=euro(total);
   $("changeEquation").innerHTML="";$("changeEquation").classList.add("hidden");changeOperation=null;
   chooseOperation([...document.querySelectorAll(".change-operation")],null);
+  resetHint("change");
   $("changeFeedback").textContent="";$("makeChangePanel").classList.add("hidden");
   showStage("changeStage");
 });
 $("checkChange").addEventListener("click",()=>{
   if(!changeOperation){feedback("changeFeedback","Πρώτα διάλεξε ποια πράξη χρειάζεται.",false);return}
-  if(changeOperation!=="subtract"){feedback("changeFeedback","Σκέψου ξανά: για τα ρέστα βρίσκουμε τη διαφορά.",false);return}
+  if(changeOperation!=="subtract"){showHintButton("change");feedback("changeFeedback","Σκέψου ξανά: για τα ρέστα βρίσκουμε τη διαφορά.",false);return}
   const answer=Number($("changeAnswer").value);
   if($("changeAnswer").value===""||!Number.isInteger(answer)){feedback("changeFeedback","Γράψε ένα ολόκληρο ποσό σε ευρώ.",false);return}
-  if(answer!==change){feedback("changeFeedback","Δεν είναι σωστό ακόμη. Αφαίρεσε το κόστος από τα χρήματα που έδωσες.",false);return}
+  if(answer!==change){showHintButton("change");feedback("changeFeedback","Δεν είναι σωστό ακόμη. Αφαίρεσε το κόστος από τα χρήματα που έδωσες.",false);return}
+  resetHint("change");
   feedback("changeFeedback","Σωστά! Τώρα σχημάτισε τα ρέστα με χρήματα.",true);
-  $("makeChangePanel").classList.remove("hidden");changeCounts={};renderMoney("changeMoney",changeCounts,"madeAmount");
+  $("makeChangePanel").classList.remove("hidden");$("continueToSuccess").classList.add("hidden");changeCounts={};changeHistory=[];$("undoChangeMoney").disabled=true;renderMoney("changeMoney",changeCounts,"madeAmount");
   $("madeFeedback").textContent="";
-  $("makeChangePanel").scrollIntoView({behavior:"smooth",block:"start"});
+  $("makeChangePanel").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
 });
-$("clearChange").addEventListener("click",()=>{changeCounts={};renderMoney("changeMoney",changeCounts,"madeAmount")});
+$("clearChange").addEventListener("click",()=>{changeCounts={};changeHistory=[];$("undoChangeMoney").disabled=true;$("madeFeedback").textContent="";$("madeFeedback").className="feedback";$("continueToSuccess").classList.add("hidden");renderMoney("changeMoney",changeCounts,"madeAmount")});
 $("checkMadeChange").addEventListener("click",()=>{
+  $("continueToSuccess").classList.add("hidden");
   const made=sumCounts(changeCounts);
-  if(made===change){feedback("madeFeedback","Μπράβο! Σχημάτισες ακριβώς τα ρέστα.",true);setTimeout(()=>showStage("successStage"),900)}
+  if(made===change){feedback("madeFeedback","Μπράβο! Σχημάτισες ακριβώς τα ρέστα.",true);$("continueToSuccess").classList.remove("hidden")}
   else if(made<change) feedback("madeFeedback","Δεν έχεις φτάσει ακόμη το ποσό των ρέστων. Πρόσθεσε χρήματα.",false);
   else feedback("madeFeedback","Έχεις βάλει περισσότερα χρήματα από τα ρέστα. Καθάρισε και ξαναδοκίμασε.",false);
 });
+$("continueToSuccess").addEventListener("click",()=>showStage("successStage"));
 function restart(){
-  basket={};selectedOperation=null;changeOperation=null;paymentCounts={};changeCounts={};total=0;paid=0;change=0;
+  basket={};basketHistory=[];paymentHistory=[];changeHistory=[];selectedOperation=null;changeOperation=null;paymentCounts={};changeCounts={};total=0;paid=0;change=0;$("productLevel").value=String(productLevel);$("productLevel").disabled=false;$("undoPaymentMoney").disabled=true;$("undoChangeMoney").disabled=true;$("continueToPayment").classList.add("hidden");$("continueToSuccess").classList.add("hidden");resetHint("total");resetHint("change");renderProducts();
   $("totalEquation").innerHTML="";$("totalEquation").classList.add("hidden");
   $("changeEquation").innerHTML="";$("changeEquation").classList.add("hidden");
   ["totalFeedback","paymentFeedback","changeFeedback","madeFeedback"].forEach(id=>$(id).textContent="");
   $("makeChangePanel").classList.add("hidden");renderBasket();showStage("shopStage");
 }
-$("restart").addEventListener("click",restart);
-$("newPurchase").addEventListener("click",restart);
+const restartDialog=$("restartDialog");
+function askRestart(){if(typeof restartDialog.showModal==="function")restartDialog.showModal();else if(window.confirm("Η πρόοδός σου θα χαθεί. Θέλεις να ξεκινήσεις από την αρχή;"))restart()}
+$("restart").addEventListener("click",askRestart);
+$("newPurchase").addEventListener("click",askRestart);
+$("cancelRestart").addEventListener("click",()=>restartDialog.close());
+$("confirmRestart").addEventListener("click",()=>{restartDialog.close();restart()});
+renderCaregiverProducts();
 renderProducts();renderBasket();
+$("backToShop").setAttribute("aria-label","Επιστροφή στις αγορές χωρίς να χαθεί το καλάθι");
+$("backToCalculation").setAttribute("aria-label","Επιστροφή στον υπολογισμό χωρίς να χαθεί η πρόοδος");
+$("backToPayment").setAttribute("aria-label","Επιστροφή στην πληρωμή χωρίς να χαθεί η επιλογή χρημάτων");

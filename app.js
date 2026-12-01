@@ -107,9 +107,9 @@ function renderTotalEquation(){
 }
 function renderChangeEquation(){
   const equation=$("changeEquation");
-  equation.innerHTML=`<span class="equation-box">${paid} €</span><span class="equation-symbol" aria-hidden="true">−</span><span class="equation-box">${total} €</span><span class="equation-symbol" aria-hidden="true">=</span><input id="changeAnswer" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Αποτέλεσμα της αφαίρεσης" placeholder="?">`;
+  equation.innerHTML=`<input id="changePaidInput" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Ποσό που πλήρωσες σε ευρώ" placeholder="?"><span class="equation-symbol" aria-hidden="true">−</span><input id="changeCostInput" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Κόστος αγοράς σε ευρώ" placeholder="?"><span class="equation-symbol" aria-hidden="true">=</span><input id="changeAnswer" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Ρέστα σε ευρώ" placeholder="?">`;
   equation.classList.remove("hidden");
-  $("changeAnswer").addEventListener("input",()=>{$("makeChangePanel").classList.add("hidden");$("continueToSuccess").classList.add("hidden")});
+  equation.querySelectorAll("input").forEach(input=>input.addEventListener("input",()=>{$("makeChangePanel").classList.add("hidden");$("continueToSuccess").classList.add("hidden")}));
 }
 document.querySelectorAll(".operation[data-operation]").forEach(btn=>{
   if(btn.classList.contains("change-operation")) return;
@@ -256,9 +256,10 @@ function renderMoney(containerId,counts,totalId){
 }
 function updateMoneyTotal(counts,totalId){
   $(totalId).textContent=euro(sumCounts(counts));
-  if(totalId==="paidAmount"){
-    const history=paymentHistory;
-    $("paymentCalculation").textContent=history.length
+  if(totalId==="paidAmount"||totalId==="madeAmount"){
+    const history=totalId==="paidAmount"?paymentHistory:changeHistory;
+    const calculationId=totalId==="paidAmount"?"paymentCalculation":"changeCalculation";
+    $(calculationId).textContent=history.length
       ? `${history.map(euro).join(" + ")} = ${euro(sumCounts(counts))}`
       : "Η πρόσθεση των χρημάτων θα εμφανιστεί εδώ.";
   }
@@ -302,9 +303,14 @@ $("checkPayment").addEventListener("click",()=>{
 $("checkChange").addEventListener("click",()=>{
   if(!changeOperation){feedback("changeFeedback","Πρώτα διάλεξε ποια πράξη χρειάζεται.",false);return}
   if(changeOperation!=="subtract"){showHintButton("change");feedback("changeFeedback","Σκέψου ξανά: για τα ρέστα βρίσκουμε τη διαφορά.",false);return}
-  const answer=Number($("changeAnswer").value);
-  if($("changeAnswer").value===""||!Number.isInteger(answer)){feedback("changeFeedback","Γράψε ένα ολόκληρο ποσό σε ευρώ.",false);return}
-  if(answer!==change){showHintButton("change");feedback("changeFeedback","Δεν είναι σωστό ακόμη. Αφαίρεσε το κόστος από τα χρήματα που έδωσες.",false);return}
+  const paidInput=$("changePaidInput");
+  const costInput=$("changeCostInput");
+  const answerInput=$("changeAnswer");
+  const enteredPaid=Number(paidInput.value);
+  const enteredCost=Number(costInput.value);
+  const answer=Number(answerInput.value);
+  if([paidInput,costInput,answerInput].some(input=>input.value===""||!Number.isInteger(Number(input.value)))){feedback("changeFeedback","Συμπλήρωσε και τα τρία κουτάκια με ολόκληρα ποσά σε ευρώ.",false);return}
+  if(enteredPaid!==paid||enteredCost!==total||answer!==change){showHintButton("change");feedback("changeFeedback","Έλεγξε τα ποσά που πλήρωσες και το κόστος της αγοράς και αφαίρεσε σωστά.",false);return}
   resetHint("change");
   feedback("changeFeedback","Σωστά! Τώρα σχημάτισε τα ρέστα με χρήματα.",true);
   $("makeChangePanel").classList.remove("hidden");$("continueToSuccess").classList.add("hidden");changeCounts={};changeHistory=[];$("undoChangeMoney").disabled=true;renderMoney("changeMoney",changeCounts,"madeAmount");

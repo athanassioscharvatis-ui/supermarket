@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Το σουπερμάρκετ</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">ΔΙΑΔΡΑΣΤΙΚΗ ΕΚΠΑΙΔΕΥΤΙΚΗ ΕΦΑΡΜΟΓΗ</p>
+      <h1>🛒 Το σουπερμάρκετ</h1>
+      <p>Κάνω αγορές • Υπολογίζω • Πληρώνω • Βρίσκω τα ρέστα</p>
+    </div>
+    <button id="restart" class="secondary">↻ Νέα αγορά</button>
+  </header>
+
+  <main>
+    <nav class="steps" aria-label="Βήματα αγοράς">
+      <div class="step active" data-step="1"><b>1</b><span>Αγορές</span></div>
+      <div class="step" data-step="2"><b>2</b><span>Υπολογισμός</span></div>
+      <div class="step" data-step="3"><b>3</b><span>Πληρωμή</span></div>
+      <div class="step" data-step="4"><b>4</b><span>Ρέστα</span></div>
+    </nav>
+
+    <section id="shopStage" class="stage">
+      <div class="section-heading">
+        <div><h2>1. Διάλεξε τα προϊόντα σου</h2><p>Πάτησε «Προσθήκη στο καλάθι» για κάθε προϊόν που θέλεις.</p></div>
+        <div class="counter" id="itemCount">0 προϊόντα</div>
+      </div>
+      <div class="shop-layout">
+        <div id="products" class="products"></div>
+        <aside class="basket panel">
+          <h3>🧺 Το καλάθι μου</h3>
+          <div id="basketItems" class="basket-items"><p class="muted">Δεν έχεις προσθέσει προϊόντα.</p></div>
+          <button id="toCalculation" class="primary wide" disabled>Ολοκλήρωσα τις αγορές</button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="calculationStage" class="stage hidden">
+      <div class="section-heading"><div><h2>2. Υπολόγισε πόσο κοστίζουν όλα</h2><p>Κοίτα τις τιμές στο καλάθι και διάλεξε τη σωστή πράξη.</p></div></div>
+      <div class="panel task-panel">
+        <div id="calculationBasket" class="calculation-basket"></div>
+        <h3>Ποια πράξη χρειάζεται;</h3>
+        <div class="choice-row">
+          <button class="operation" data-operation="add">＋ Πρόσθεση</button>
+          <button class="operation" data-operation="subtract">− Αφαίρεση</button>
+        </div>
+        <label for="totalAnswer">Γράψε το συνολικό κόστος σε ευρώ:</label>
+        <div class="answer-row"><input id="totalAnswer" type="number" min="0" step="1" inputmode="numeric" placeholder="π.χ. 12"><span>€</span></div>
+        <button id="checkTotal" class="primary">Έλεγχος απάντησης</button>
+        <p id="totalFeedback" class="feedback" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="paymentStage" class="stage hidden">
+      <div class="section-heading"><div><h2>3. Πλήρωσε στο ταμείο</h2><p>Διάλεξε κέρματα ή χαρτονομίσματα για να πληρώσεις.</p></div></div>
+      <div class="payment-layout">
+        <div class="panel">
+          <h3>💶 Τα χρήματά σου</h3>
+          <div id="paymentMoney" class="money-grid"></div>
+          <div class="selected-total">Έχεις επιλέξει: <strong id="paidAmount">0 €</strong></div>
+          <button id="clearPayment" class="secondary">Καθάρισε τα χρήματα</button>
+          <button id="checkPayment" class="primary wide">Πλήρωσα</button>
+          <p id="paymentFeedback" class="feedback" aria-live="polite"></p>
+        </div>
+        <aside class="panel receipt">
+          <h3>🧾 Απόδειξη</h3>
+          <p>Συνολικό κόστος:</p><strong id="receiptTotal" class="big-number"></strong>
+          <p class="muted">Το ποσό που επέλεξες πρέπει να καλύπτει το κόστος της αγοράς.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="changeStage" class="stage hidden">
+      <div class="section-heading"><div><h2>4. Υπολόγισε και σχημάτισε τα ρέστα</h2><p>Πρώτα διάλεξε την πράξη και μετά γράψε πόσα ρέστα πρέπει να πάρεις.</p></div></div>
+      <div class="panel task-panel">
+        <div class="change-facts">
+          <div><span>Πλήρωσες</span><strong id="changePaid"></strong></div>
+          <div><span>Κόστος αγοράς</span><strong id="changeCost"></strong></div>
+        </div>
+        <h3>Ποια πράξη χρειάζεται για να βρεις τα ρέστα;</h3>
+        <div class="choice-row">
+          <button class="change-operation operation" data-operation="add">＋ Πρόσθεση</button>
+          <button class="change-operation operation" data-operation="subtract">− Αφαίρεση</button>
+        </div>
+        <label for="changeAnswer">Γράψε τα ρέστα σε ευρώ:</label>
+        <div class="answer-row"><input id="changeAnswer" type="number" min="0" step="1" inputmode="numeric" placeholder="π.χ. 3"><span>€</span></div>
+        <button id="checkChange" class="primary">Έλεγχος απάντησης</button>
+        <p id="changeFeedback" class="feedback" aria-live="polite"></p>
+      </div>
+      <div id="makeChangePanel" class="panel hidden">
+        <h2>Σχημάτισε τα ρέστα</h2>
+        <p>Πάτησε στα χρήματα για να φτιάξεις ακριβώς το ποσό των ρέστων.</p>
+        <div id="changeMoney" class="money-grid"></div>
+        <div class="selected-total">Έχεις σχηματίσει: <strong id="madeAmount">0 €</strong></div>
+        <button id="clearChange" class="secondary">Καθάρισε τα χρήματα</button>
+        <button id="checkMadeChange" class="primary">Έλεγχος χρημάτων</button>
+        <p id="madeFeedback" class="feedback" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="successStage" class="stage hidden">
+      <div class="panel success">
+        <div class="success-icon">✓</div>
+        <h2>Η αγορά ολοκληρώθηκε!</h2>
+        <p>Υπολόγισες το κόστος, πλήρωσες και σχημάτισες σωστά τα ρέστα.</p>
+        <button id="newPurchase" class="primary">Ξεκίνα νέα αγορά</button>
+      </div>
+    </section>
+  </main>
+  <footer>Εκπαιδευτική προσομοίωση • Δεν χρησιμοποιούνται πραγματικά χρήματα</footer>
+</body>
+</html>

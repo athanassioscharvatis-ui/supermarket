@@ -52,21 +52,36 @@ function showStage(name){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function chooseOperation(buttons,op){buttons.forEach(b=>b.classList.toggle("selected",b.dataset.operation===op))}
+function renderTotalEquation(){
+  const itemPrices=products.flatMap(p=>Array(basket[p.name]||0).fill(p.price));
+  const equation=$("totalEquation");
+  equation.innerHTML=itemPrices.map((price,index)=>`${index?'<span class="equation-symbol" aria-hidden="true">+</span>':''}<span class="equation-box">${price} €</span>`).join("")+`<span class="equation-symbol" aria-hidden="true">=</span><input id="totalAnswer" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Αποτέλεσμα της πρόσθεσης" placeholder="?">`;
+  equation.classList.remove("hidden");
+}
+function renderChangeEquation(){
+  const equation=$("changeEquation");
+  equation.innerHTML=`<span class="equation-box">${paid} €</span><span class="equation-symbol" aria-hidden="true">−</span><span class="equation-box">${total} €</span><span class="equation-symbol" aria-hidden="true">=</span><input id="changeAnswer" class="equation-input" type="number" min="0" step="1" inputmode="numeric" aria-label="Αποτέλεσμα της αφαίρεσης" placeholder="?">`;
+  equation.classList.remove("hidden");
+}
 document.querySelectorAll(".operation[data-operation]").forEach(btn=>{
   if(btn.classList.contains("change-operation")) return;
   btn.addEventListener("click",()=>{
     selectedOperation=btn.dataset.operation;
     chooseOperation([...document.querySelectorAll("#calculationStage .operation")],selectedOperation);
+    if(selectedOperation==="add") renderTotalEquation();
+    else {$("totalEquation").innerHTML="";$("totalEquation").classList.add("hidden")}
     feedback("totalFeedback",selectedOperation==="add"?"Σωστά! Για να βρεις το συνολικό κόστος, προσθέτεις τις τιμές.":"Όχι αυτή τη φορά. Για να βρεις το συνολικό κόστος, πρόσθεσε τις τιμές.",selectedOperation==="add");
   });
 });
 document.querySelectorAll(".change-operation").forEach(btn=>btn.addEventListener("click",()=>{
   changeOperation=btn.dataset.operation;
   chooseOperation([...document.querySelectorAll(".change-operation")],changeOperation);
+  if(changeOperation==="subtract") renderChangeEquation();
+  else {$("changeEquation").innerHTML="";$("changeEquation").classList.add("hidden")}
   feedback("changeFeedback",changeOperation==="subtract"?"Σωστά! Για να βρεις τα ρέστα, αφαιρείς το κόστος από το ποσό που πλήρωσες.":"Όχι αυτή τη φορά. Για να βρεις τα ρέστα, αφαίρεσε το κόστος από το ποσό που πλήρωσες.",changeOperation==="subtract");
 }));
 $("toCalculation").addEventListener("click",()=>{
-  total=basketTotal();selectedOperation=null;$("totalAnswer").value="";$("totalFeedback").textContent="";
+  total=basketTotal();selectedOperation=null;$("totalEquation").innerHTML="";$("totalEquation").classList.add("hidden");$("totalFeedback").textContent="";
   chooseOperation([...document.querySelectorAll("#calculationStage .operation")],null);
   renderCalculationBasket();showStage("calculationStage");
 });
@@ -109,7 +124,7 @@ $("checkPayment").addEventListener("click",()=>{
   if(paid===0){feedback("paymentFeedback","Διάλεξε πρώτα τα χρήματα με τα οποία θα πληρώσεις.",false);return}
   change=paid-total;
   $("changePaid").textContent=euro(paid);$("changeCost").textContent=euro(total);
-  $("changeAnswer").value="";changeOperation=null;
+  $("changeEquation").innerHTML="";$("changeEquation").classList.add("hidden");changeOperation=null;
   chooseOperation([...document.querySelectorAll(".change-operation")],null);
   $("changeFeedback").textContent="";$("makeChangePanel").classList.add("hidden");
   showStage("changeStage");
@@ -134,7 +149,8 @@ $("checkMadeChange").addEventListener("click",()=>{
 });
 function restart(){
   basket={};selectedOperation=null;changeOperation=null;paymentCounts={};changeCounts={};total=0;paid=0;change=0;
-  $("totalAnswer").value="";$("changeAnswer").value="";
+  $("totalEquation").innerHTML="";$("totalEquation").classList.add("hidden");
+  $("changeEquation").innerHTML="";$("changeEquation").classList.add("hidden");
   ["totalFeedback","paymentFeedback","changeFeedback","madeFeedback"].forEach(id=>$(id).textContent="");
   $("makeChangePanel").classList.add("hidden");renderBasket();showStage("shopStage");
 }

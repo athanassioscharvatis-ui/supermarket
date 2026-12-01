@@ -132,10 +132,11 @@ h2, h3, p { margin-top: 0; }
 .operation:hover { transform: translateY(-1px); border-color: #abdcc5; }
 .operation.selected { border-color: var(--green); color: var(--green-dark); background: var(--mint); }
 .task-panel label { display: block; margin-bottom: 8px; font-weight: 800; }
-.answer-row { display: flex; align-items: center; gap: 10px; width: min(280px, 100%); margin-bottom: 15px; }
-.answer-row input { width: 100%; min-width: 0; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; color: var(--ink); background: #fbfcfc; font-size: 1.05rem; font-weight: 800; }
-.answer-row input:focus { border-color: var(--green); outline: none; }
-.answer-row span { color: var(--muted); font-weight: 900; }
+.equation { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 0 0 16px; }
+.equation-box, .equation-input { display: grid; min-width: 64px; min-height: 52px; place-items: center; padding: 8px 12px; border: 2px solid #cfe6d9; border-radius: 12px; color: var(--green-dark); background: #f3faf6; font-size: 1.1rem; font-weight: 900; text-align: center; }
+.equation-symbol { color: var(--ink); font-size: 1.35rem; font-weight: 900; }
+.equation-input { width: 92px; border-color: var(--green); background: #fff; }
+.equation-input:focus { outline: 3px solid rgba(22, 140, 104, .2); outline-offset: 2px; }
 .feedback { min-height: 1.5em; margin: 14px 0 0; font-weight: 800; }
 .feedback.good { color: var(--green-dark); }
 .feedback.bad { color: #d65348; }
@@ -174,7 +175,10 @@ footer { padding: 0 20px 28px; color: #929eaa; text-align: center; font-size: .8
 @media (max-width: 850px) {
   .shop-layout { grid-template-columns: 1fr; }
   .basket { position: static; }
-  .payment-layout { grid-template-columns: minmax(0, 1fr) 240px; }
+  .payment-layout { grid-template-columns: 1fr; }
+  .step { font-size: 1rem; }
+  .primary, .secondary, .operation { min-height: 52px; }
+  .money-btn { min-height: 140px; }
 }
 @media (max-width: 620px) {
   .top { align-items: flex-start; padding: 28px 22px; }

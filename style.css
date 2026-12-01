@@ -142,9 +142,12 @@ h2, h3, p { margin-top: 0; }
 
 .payment-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 22px; }
 .money-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.money-btn { min-height: 91px; padding: 13px; border: 2px solid #e5eee9; border-radius: 15px; color: var(--ink); background: #fbfdfc; transition: transform .15s, border-color .15s, background .15s; }
+.money-btn { display: flex; min-height: 132px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 11px; border: 2px solid #e5eee9; border-radius: 15px; color: var(--ink); background: #fbfdfc; transition: transform .15s, border-color .15s, background .15s; }
 .money-btn:hover { transform: translateY(-2px); border-color: #9bd7b8; background: #f1fbf5; }
-.money-symbol { display: block; color: var(--green-dark); font-size: 1.25rem; font-weight: 900; }
+.money-image { display: block; width: 100%; height: 60px; overflow: visible; }
+.note-image { max-width: 120px; filter: drop-shadow(0 3px 3px rgba(36,50,74,.16)); }
+.coin-image { max-width: 62px; filter: drop-shadow(0 3px 3px rgba(36,50,74,.18)); }
+.money-symbol { display: block; color: var(--green-dark); font-size: 1.05rem; font-weight: 900; line-height: 1.1; }
 .money-btn small { display: block; color: var(--muted); font-size: .76rem; font-weight: 800; }
 .selected-total { margin: 19px 0 4px; padding: 13px 15px; border-radius: 12px; background: #f3f8f5; }
 .selected-total strong { color: var(--green-dark); font-size: 1.12rem; }

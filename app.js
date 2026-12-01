@@ -54,10 +54,16 @@ function showStage(name){
 function chooseOperation(buttons,op){buttons.forEach(b=>b.classList.toggle("selected",b.dataset.operation===op))}
 document.querySelectorAll(".operation[data-operation]").forEach(btn=>{
   if(btn.classList.contains("change-operation")) return;
-  btn.addEventListener("click",()=>{selectedOperation=btn.dataset.operation;chooseOperation([...document.querySelectorAll("#calculationStage .operation")],selectedOperation);$("totalFeedback").textContent=""});
+  btn.addEventListener("click",()=>{
+    selectedOperation=btn.dataset.operation;
+    chooseOperation([...document.querySelectorAll("#calculationStage .operation")],selectedOperation);
+    feedback("totalFeedback",selectedOperation==="add"?"Σωστά! Για να βρεις το συνολικό κόστος, προσθέτεις τις τιμές.":"Όχι αυτή τη φορά. Για να βρεις το συνολικό κόστος, πρόσθεσε τις τιμές.",selectedOperation==="add");
+  });
 });
 document.querySelectorAll(".change-operation").forEach(btn=>btn.addEventListener("click",()=>{
-  changeOperation=btn.dataset.operation;chooseOperation([...document.querySelectorAll(".change-operation")],changeOperation);$("changeFeedback").textContent="";
+  changeOperation=btn.dataset.operation;
+  chooseOperation([...document.querySelectorAll(".change-operation")],changeOperation);
+  feedback("changeFeedback",changeOperation==="subtract"?"Σωστά! Για να βρεις τα ρέστα, αφαιρείς το κόστος από το ποσό που πλήρωσες.":"Όχι αυτή τη φορά. Για να βρεις τα ρέστα, αφαίρεσε το κόστος από το ποσό που πλήρωσες.",changeOperation==="subtract");
 }));
 $("toCalculation").addEventListener("click",()=>{
   total=basketTotal();selectedOperation=null;$("totalAnswer").value="";$("totalFeedback").textContent="";
@@ -75,9 +81,20 @@ $("checkTotal").addEventListener("click",()=>{
 });
 function feedback(id,msg,good){$(id).textContent=msg;$(id).className="feedback "+(good?"good":"bad")}
 function sumCounts(counts){return denominations.reduce((s,d)=>s+d*(counts[d]||0),0)}
+function moneyImage(value){
+  if(value<=2){
+    const outer=value===1?"#c6c9c8":"#d2a63b";
+    const inner=value===1?"#d8aa3c":"#c7cbca";
+    const edge=value===1?"#8d9291":"#987526";
+    return `<svg class="money-image coin-image" viewBox="0 0 100 100" role="img" aria-label="Κέρμα ${value} ευρώ"><defs><linearGradient id="coin-${value}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4bd"/><stop offset=".45" stop-color="${inner}"/><stop offset="1" stop-color="${edge}"/></linearGradient></defs><circle cx="50" cy="50" r="47" fill="${outer}" stroke="#7c8180" stroke-width="2"/><circle cx="50" cy="50" r="41" fill="none" stroke="#f7f4e6" stroke-width="1.5"/><circle cx="50" cy="50" r="33" fill="url(#coin-${value})" stroke="${edge}" stroke-width="2"/><circle cx="50" cy="50" r="27" fill="none" stroke="#f7e4a1" stroke-width="1"/><path d="M50 18v7M50 75v7M18 50h7M75 50h7M27 27l5 5M68 68l5 5M73 27l-5 5M32 68l-5 5" stroke="#fff3c0" stroke-width="2"/><text x="50" y="58" text-anchor="middle" font-family="serif" font-size="23" font-weight="700" fill="#55431d">${value}€</text><text x="50" y="68" text-anchor="middle" font-size="5" letter-spacing="1.2" fill="#55431d">EURO</text></svg>`;
+  }
+  const palettes={5:["#286b9a","#8fc6e8","#d9effa"],10:["#c66b27","#f4b469","#ffe2b8"],20:["#387f9c","#a7d5df","#d9eef0"],50:["#98613c","#dfb477","#f0d7a9"]};
+  const [dark,light,pale]=palettes[value]||palettes[5];
+  return `<svg class="money-image note-image" viewBox="0 0 180 100" role="img" aria-label="Χαρτονόμισμα ${value} ευρώ"><defs><linearGradient id="note-${value}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset=".48" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient><pattern id="lines-${value}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v5" stroke="${dark}" stroke-opacity=".16" stroke-width="1"/></pattern></defs><rect x="2" y="3" width="176" height="94" rx="9" fill="url(#note-${value})" stroke="${dark}" stroke-width="3"/><rect x="7" y="8" width="166" height="84" rx="6" fill="url(#lines-${value})" stroke="#fff7dc" stroke-opacity=".8" stroke-width="1.5"/><path d="M13 21h154M13 79h154" stroke="#fff" stroke-opacity=".55"/><path d="M59 70V39l18-15 18 15v31h-9V43l-9-8-9 8v27z" fill="${dark}" opacity=".66"/><path d="M66 70V44l11-10 11 10v26M72 70V48h10v22" fill="none" stroke="#fff7e5" stroke-width="2" opacity=".8"/><path d="M119 20v60" stroke="#fff" stroke-width="8" opacity=".22"/><path d="M119 20v60" stroke="${dark}" stroke-width="1" stroke-dasharray="2 2" opacity=".55"/><g fill="#fff9df" opacity=".9"><path d="m37 25 2 5 5 .2-4 3 1.5 5-4.5-2.8-4.5 2.8 1.5-5-4-3 5-.2z"/><path d="m143 62 2 5 5 .2-4 3 1.5 5-4.5-2.8-4.5 2.8 1.5-5-4-3 5-.2z"/><circle cx="150" cy="32" r="2"/><circle cx="29" cy="66" r="2"/></g><text x="15" y="37" font-family="serif" font-size="23" font-weight="700" fill="#fff">${value}</text><text x="17" y="50" font-size="7" font-weight="800" letter-spacing="1" fill="${dark}">EURO</text><text x="164" y="76" text-anchor="end" font-family="serif" font-size="19" font-weight="700" fill="#fff">€</text><text x="90" y="88" text-anchor="middle" font-size="5" font-weight="700" letter-spacing="2" fill="${dark}">ΕΥΡΩ • EURO • ΕΥΡΩ</text></svg>`;
+}
 function renderMoney(containerId,counts,totalId){
   $(containerId).innerHTML=denominations.map(d=>`
-    <button class="money-btn" data-money="${d}"><span class="money-symbol">${d} €</span><small>Προσθήκη</small></button>`).join("");
+    <button class="money-btn" data-money="${d}" aria-label="Προσθήκη ${d} ευρώ">${moneyImage(d)}<span class="money-symbol">${d} €</span><small>Προσθήκη</small></button>`).join("");
   $(containerId).querySelectorAll("[data-money]").forEach(btn=>btn.addEventListener("click",()=>{
     const d=Number(btn.dataset.money);counts[d]=(counts[d]||0)+1;updateMoneyTotal(counts,totalId);
     btn.querySelector("small").textContent=`Επιλέχθηκαν: ${counts[d]}`;
